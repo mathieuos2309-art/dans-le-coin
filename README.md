@@ -29,6 +29,7 @@ Dans le dépôt GitHub : Settings, Pages, Source : « GitHub Actions ». Puis Ac
 | Source | Licence |
 |---|---|
 | Que faire à Paris (Ville de Paris) | ODbL |
+| DATAtourisme (offices de tourisme), via data.gouv.fr | Licence Ouverte 2.0 |
 | Communes et codes postaux (geo.api.gouv.fr) | Licence Ouverte 2.0 |
 | Fond de carte OpenStreetMap | ODbL, © les contributeurs d'OpenStreetMap |
 

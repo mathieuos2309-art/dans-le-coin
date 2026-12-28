@@ -7,11 +7,20 @@ import unicodedata
 import urllib.request
 
 
-def lire_json(url):
+def lire_octets(url):
     with urllib.request.urlopen(url, timeout=120) as reponse:
         octets = reponse.read()
-    # opendata.paris.fr compresse même sans qu'on le demande.
-    return json.loads(gzip.decompress(octets) if octets[:2] == b"\x1f\x8b" else octets)
+    # Certains serveurs compressent même sans qu'on le demande.
+    return gzip.decompress(octets) if octets[:2] == b"\x1f\x8b" else octets
+
+
+def lire_json(url):
+    return json.loads(lire_octets(url))
+
+
+def code_postal(valeur):
+    v = (valeur or "").strip()
+    return v if re.fullmatch(r"\d{5}", v) else None
 
 
 def texte(valeur):

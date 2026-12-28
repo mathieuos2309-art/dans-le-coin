@@ -51,6 +51,8 @@ nav button:focus-visible { outline-offset: -4px; }
 .point { display: inline-block; width: .85rem; height: .85rem; margin-left: .5rem; border-radius: 50%; background: var(--email); vertical-align: -.1rem; }
 .point.jour { margin-left: 0; background: var(--jour); border: 2px solid var(--email-nuit); }
 
+.point.permanent { background: var(--cadre); }
+
 dialog { width: 100%; max-width: 44rem; max-height: 88dvh; margin: auto auto 0; padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border: 0; border-top: 6px solid var(--email); color: inherit; overflow-wrap: anywhere; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(18 48 110 / .55); }
 dialog h2 { margin: 0 3rem .75rem 0; font-size: 1.5rem; line-height: 1.2; font-weight: 800; }
@@ -61,10 +63,11 @@ dt { font-weight: 700; }
 dd { margin: 0; white-space: pre-line; }
 dd.inconnu { color: var(--ardoise); }
 .action { display: block; padding: .9rem; background: var(--email); color: #fff; text-align: center; font-weight: 700; text-decoration: none; border-radius: 3px; }
-#ouvrir-secteur, #toute-region, #favori, #communes button { font: 700 1rem Overpass, sans-serif; color: var(--email); background: #fff; border: 2px solid var(--email); border-radius: 3px; min-height: 2.75rem; padding: .5rem .9rem; cursor: pointer; text-align: left; }
+#ouvrir-secteur, #toute-region, #favori, #communes button, .suite { font: 700 1rem Overpass, sans-serif; color: var(--email); background: #fff; border: 2px solid var(--email); border-radius: 3px; min-height: 2.75rem; padding: .5rem .9rem; cursor: pointer; text-align: left; }
 #ouvrir-secteur { width: 100%; margin-top: .75rem; }
 #ouvrir-secteur::after { content: "Changer"; float: right; font-weight: 400; text-decoration: underline; }
 #favori { margin-bottom: 1rem; }
+.suite { width: 100%; margin-top: .75rem; text-align: center; }
 #favoris h2 { margin: 0; font-size: 1.4rem; }
 label { display: block; margin: 1.25rem 0 .35rem; font-weight: 700; }
 input, select { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: 1rem Overpass, sans-serif; color: inherit; background: #fff; border: 2px solid var(--ardoise); border-radius: 3px; }

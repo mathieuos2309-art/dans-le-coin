@@ -10,12 +10,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import datatourisme
 import que_faire_a_paris
 from commun import cle, lire_json
+from doublons import rapprocher
 
 RACINE = Path(__file__).resolve().parent.parent
 REGION = "ile-de-france"
-SOURCES = [que_faire_a_paris]
+SOURCES = [que_faire_a_paris, datatourisme]  # par priorité : en cas de doublon, la première est gardée
 JOURS_DETAILLES = 60  # séances publiées au-delà : seulement la prochaine, pour alléger le fichier
 
 
@@ -24,7 +26,7 @@ def sans_passe(activites, maintenant):
     limite = (datetime.fromisoformat(maintenant) + timedelta(days=JOURS_DETAILLES)).isoformat(timespec="minutes")
     gardees = []
     for a in activites:
-        if a["fin"] < maintenant:
+        if a["fin"] and a["fin"] < maintenant:  # sans date de fin = lieu permanent
             continue
         a_venir = [s for s in a["seances"] if s[1] >= maintenant]
         proches = [s for s in a_venir if s[0] <= limite]
@@ -53,15 +55,15 @@ def charger_publie(url):
         return {"sources": [], "activites": []}
 
 
-def importer(source, limites, maintenant, url_publiee=None):
+def importer(source, region, maintenant, url_publiee=None):
     """Renvoie (infos de la source, activités). En cas de panne, reprend la dernière version en ligne."""
     identifiant = source.INFOS["id"]
     try:
-        brutes = source.telecharger()
-        activites = [a for b in brutes if (a := source.convertir(b, limites))]
+        brutes = source.telecharger(region)
+        activites = [a for b in brutes if (a := source.convertir(b, region["limites"]))]
         if not activites:
             raise ValueError("aucune activité reçue")
-        print(f"{identifiant} : {len(brutes)} fiches reçues, {len(activites)} datées")
+        print(f"{identifiant} : {len(brutes)} fiches reçues, {len(activites)} retenues")
         return {**source.INFOS, "maj": maintenant}, activites
     except Exception as erreur:  # une source en panne ne doit pas bloquer les autres
         print(f"::warning::{identifiant} en panne ({type(erreur).__name__}: {erreur}), reprise de la version en ligne")
@@ -76,15 +78,18 @@ def main():
     region = json.loads((RACINE / "regions" / f"{REGION}.json").read_text(encoding="utf-8"))
     sources, activites = [], []
     for source in SOURCES:
-        infos, trouvees = importer(source, region["limites"], maintenant, os.environ.get("URL_PUBLIEE"))
+        infos, trouvees = importer(source, region, maintenant, os.environ.get("URL_PUBLIEE"))
         sources.append(infos)
         activites += trouvees
     a_venir = sans_passe(activites, maintenant)
-    finales = sans_doublons(a_venir)
+    uniques = sans_doublons(a_venir)
+    rang = {s.INFOS["id"]: i for i, s in enumerate(SOURCES)}
+    finales = rapprocher(sorted(uniques, key=lambda a: rang[a["source"]]))
     if not finales:
         sys.exit("Aucune activité : rien n'est publié, le site garde sa version actuelle.")
     print(f"{len(activites) - len(a_venir)} terminées, {len(a_venir) - len(finales)} doublons, {len(finales)} publiées, "
-          f"dont {sum(a['lat'] is None for a in finales)} sans position fiable")
+          f"dont {sum(not a['fin'] for a in finales)} lieux permanents, {sum('aussi' in a for a in finales)} fiches communes à deux sources "
+          f"et {sum(a['lat'] is None for a in finales)} sans position fiable")
     sortie = RACINE / "site" / "donnees" / f"{REGION}.json"
     sortie.parent.mkdir(exist_ok=True)
     contenu = {"region": region, "maj": maintenant, "sources": sources, "activites": finales}

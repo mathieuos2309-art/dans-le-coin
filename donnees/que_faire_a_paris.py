@@ -1,8 +1,7 @@
 """Source « Que faire à Paris » (Ville de Paris, licence ODbL), sans clé."""
-import re
 from datetime import datetime, timedelta
 
-from commun import dans_region, lien, lire_json, texte
+from commun import code_postal, dans_region, lien, lire_json, texte
 
 INFOS = {
     "id": "paris",
@@ -17,7 +16,7 @@ URL = "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/que-faire-a-p
 POINT_PAR_DEFAUT = (48.856578, 2.351828)
 
 
-def telecharger():
+def telecharger(region):
     return lire_json(URL)
 
 
@@ -79,7 +78,7 @@ def convertir(brut, limites):
         "description": texte(brut.get("lead_text")),
         "lieu": texte(brut.get("address_name")),
         "adresse": texte(brut.get("address_street")),
-        "cp": cp if re.fullmatch(r"\d{5}", cp := (brut.get("address_zipcode") or "").strip()) else None,
+        "cp": code_postal(brut.get("address_zipcode")),
         "ville": _ville(brut),
         "lat": lat,
         "lon": lon,

@@ -1,4 +1,4 @@
-import { classer, heureConnue, maintenantParis, plusJours } from "./dates.js";
+import { classer, estPermanent, estTerminee, heureConnue, maintenantParis, plusJours } from "./dates.js";
 import { chercherCommunes, filtrerSecteur } from "./secteur.js";
 
 const REGION = "ile-de-france";
@@ -65,11 +65,18 @@ function ligne({ activite: a, seance }, quand) {
 function section(titre, entrees, quand, ouverte = false) {
   const bloc = document.createElement("details");
   bloc.innerHTML = `<summary><h2>${h(titre)}</h2><span>${entrees.length}<span class="cache"> activité${entrees.length > 1 ? "s" : ""}</span></span></summary>`;
+  const lignes = (debut) => entrees.slice(debut, debut + 100).map((e) => ligne(e, quand?.(e))).join("");
+  const suite = () => {
+    const liste = bloc.querySelector("ul");
+    liste.insertAdjacentHTML("beforeend", lignes(liste.children.length));
+    if (liste.children.length >= entrees.length) bloc.querySelector(".suite").remove();
+  };
   const remplir = () => {
     if (bloc.open && !bloc.querySelector("ul")) {
       bloc.insertAdjacentHTML("beforeend", entrees.length
-        ? `<ul>${entrees.map((e) => ligne(e, quand?.(e))).join("")}</ul>`
+        ? `<ul>${lignes(0)}</ul>${entrees.length > 100 ? '<button type="button" class="suite">Afficher la suite</button>' : ""}`
         : `<ul></ul><p class="vide">Rien de prévu dans nos sources ce jour-là. Regardez les jours suivants${secteur ? " ou élargissez le rayon" : ""}.</p>`);
+      bloc.querySelector(".suite")?.addEventListener("click", suite);
     }
   };
   bloc.addEventListener("toggle", remplir);
@@ -79,17 +86,19 @@ function section(titre, entrees, quand, ouverte = false) {
 }
 
 function afficherListe(maintenant) {
-  const { jours, enCours, plusTard } = groupes;
+  const { jours, enCours, plusTard, permanents } = groupes;
   const aujourdhui = maintenant.slice(0, 10);
   const nom = (jour) => (jour === aujourdhui ? "Aujourd’hui" : jour === plusJours(aujourdhui, 1) ? "Demain" : majuscule(dateLongue(jour)));
-  const sections = jours.map(({ jour, entrees }, i) => section(nom(jour), entrees, null, i === 0));
+  const premier = jours.findIndex((j) => j.entrees.length); // premier jour où il se passe quelque chose
+  const sections = jours.map(({ jour, entrees }, i) => section(nom(jour), entrees, null, i === premier));
   if (enCours.length) sections.push(section("En ce moment, horaires à vérifier", enCours, (e) => `jusqu’au ${dateCourte(e.activite.fin)}`));
+  if (permanents.length) sections.push(section("Toute l’année", permanents, (e) => e.activite.tags[0] ?? "Lieu", premier === -1));
   for (const [mois, entrees] of grouper(plusTard, (e) => e.debut.slice(0, 7))) {
     const titre = majuscule(formatDate(`${mois}-01`, { month: "long", year: "numeric" }));
     sections.push(section(jours.some((j) => j.jour.startsWith(mois)) ? `Suite de ${titre.toLowerCase()}` : titre, entrees, (e) => dateCourte(e.debut)));
   }
-  if (jours.every((j) => !j.entrees.length) && !enCours.length && !plusTard.length) {
-    $("liste").innerHTML = "<p class=\"vide\">Aucune activité connue dans ce rayon. Pour l’instant, nos sources couvrent surtout Paris. Élargissez le rayon ou choisissez une autre ville.</p>";
+  if (jours.every((j) => !j.entrees.length) && !enCours.length && !plusTard.length && !permanents.length) {
+    $("liste").innerHTML = "<p class=\"vide\">Aucune activité connue dans ce rayon. Élargissez le rayon ou choisissez une autre ville.</p>";
     return;
   }
   $("liste").replaceChildren(...sections);
@@ -114,12 +123,12 @@ function dessinerPoints() {
     L.circle(centre, { radius: secteur.rayon * 1000, color: "#1f7a55", weight: 3, fill: false, interactive: false }).addTo(points);
     carte.fitBounds(centre.toBounds(secteur.rayon * 2000));
   } else carte.setView([48.8566, 2.3522], 12);
-  const marques = [...parLieu].map(([cle, liste]) => ({ cle, liste, jour: liste.some((a) => aujourdhui.has(a.id)) }));
-  marques.sort((a, b) => a.jour - b.jour); // aujourd'hui par-dessus
-  for (const { cle, liste, jour } of marques) {
+  const marques = [...parLieu].map(([cle, liste]) => ({ cle, liste, rang: liste.some((a) => aujourdhui.has(a.id)) ? 2 : liste.every(estPermanent) ? 0 : 1 }));
+  marques.sort((a, b) => a.rang - b.rang); // aujourd'hui par-dessus
+  for (const { cle, liste, rang } of marques) {
     L.circleMarker(cle.split(",").map(Number), {
-      radius: Math.min(7 + Math.sqrt(liste.length), 15), weight: 2, fillOpacity: 0.9,
-      color: jour ? "#12306e" : "#ffffff", fillColor: jour ? "#ffc933" : "#1b4aa0",
+      radius: rang ? Math.min(7 + Math.sqrt(liste.length), 15) : 6, weight: rang ? 2 : 1.5, fillOpacity: 0.9,
+      color: rang === 2 ? "#12306e" : "#ffffff", fillColor: ["#1f7a55", "#1b4aa0", "#ffc933"][rang],
     }).on("click", () => { location.hash = liste.length === 1 ? `fiche/${liste[0].id}` : `lieu/${cle}`; }).addTo(points);
   }
 }
@@ -161,16 +170,21 @@ const champ = (nom, valeur) => `<div><dt>${nom}</dt><dd${valeur ? "" : ' class="
 const lienExterne = (url, texte, classe = "") => `<a class="${classe}" href="${h(url)}" target="_blank" rel="noopener">${texte}</a>`;
 
 function horaires(a, maintenant) {
-  const seances = a.seances.filter((s) => s[1] >= maintenant && heureConnue(s));
+  const seances = a.seances.filter((s) => s[1] >= maintenant);
   if (!seances.length) return null;
-  const lignes = seances.slice(0, 5).map(([debut, fin]) => `<li>${h(majuscule(dateLongue(debut)))}, ${heure(debut)}${fin > debut ? ` à ${heure(fin)}` : ""}</li>`);
+  const lignes = seances.slice(0, 5).map((s) => {
+    const [debut, fin] = s;
+    const quand = heureConnue(s) ? `${heure(debut)}${fin > debut ? ` à ${heure(fin)}` : ""}` : `heure ${INCONNU}e`;
+    const jusquau = !heureConnue(s) && fin.slice(0, 10) > debut.slice(0, 10) ? ` au ${dateLongue(fin)}` : "";
+    return `<li>${h(majuscule(dateLongue(debut)) + jusquau)}, ${quand}</li>`;
+  });
   return `<ul>${lignes.join("")}</ul>${seances.length > 5 ? "D’autres séances suivent." : ""}`;
 }
 
 function contenuFiche(a) {
   const source = sources.find((s) => s.id === a.source);
-  const memeJour = a.debut.slice(0, 10) === a.fin.slice(0, 10);
-  const dates = memeJour ? `Le ${dateAnnee(a.debut)}` : `Du ${dateAnnee(a.debut)} au ${dateAnnee(a.fin)}`;
+  const autres = (a.aussi ?? []).map((id) => sources.find((s) => s.id === id)).filter(Boolean);
+  const dates = estPermanent(a) ? "Lieu permanent" : a.debut.slice(0, 10) === a.fin.slice(0, 10) ? `Le ${dateAnnee(a.debut)}` : `Du ${dateAnnee(a.debut)} au ${dateAnnee(a.fin)}`;
   const adresse = [a.lieu, a.adresse, [a.cp, a.ville].filter(Boolean).join(" ")].filter(Boolean).map(h).join("<br>");
   const officiel = a.lien ?? a.lien_source;
   return `<h2 id="fiche-titre">${h(a.titre)}</h2>
@@ -185,18 +199,20 @@ function contenuFiche(a) {
       ${champ("Public", a.public && h(a.public))}
       ${champ("Thèmes", a.tags.length && h(a.tags.join(", ")))}
     </dl>
-    ${officiel ? lienExterne(officiel, "Ouvrir le site officiel", "action") : ""}
-    <p class="source">Source : ${lienExterne(a.lien_source ?? source.page, h(source.nom))}. Vérifiez les informations avant de vous déplacer.</p>`;
+    ${officiel ? lienExterne(officiel, "Ouvrir le site officiel", "action") : `<p class="source">Site officiel ${INCONNU}.</p>`}
+    <p class="source">Source : ${lienExterne(a.lien_source ?? source.page, h(source.nom))}${autres.map((s) => ` et ${lienExterne(s.page, h(s.nom))}`).join("")}. ${a.maj ? `Fiche mise à jour le ${dateAnnee(a.maj)}. ` : ""}${ancienne(a) ? "<strong>Elle est ancienne : assurez-vous que l’activité existe toujours.</strong>" : "Vérifiez les informations avant de vous déplacer."}</p>`;
 }
+
+const ancienne = (a) => a.maj && a.maj.slice(0, 10) < plusJours(maintenantParis().slice(0, 10), -3 * 365);
 
 function contenuLieu(liste) {
   const triees = [...liste].sort((a, b) => prochaine(a).localeCompare(prochaine(b)));
   return `<h2 id="fiche-titre">${h(lieu(liste[0]))}</h2><p>${liste.length} activités à cette adresse</p>
     <ul>${triees.map(ligneDatee).join("")}</ul>`;
 }
-const ligneDatee = (a) => ligne({ activite: a }, enCoursSansHoraire(a) ? `jusqu’au ${dateCourte(a.fin)}` : dateCourte(prochaine(a)));
-const prochaine = (a) => a.seances.find((s) => s[1] >= maintenantParis())?.[0] ?? a.debut;
-const enCoursSansHoraire = (a) => !a.seances.length && a.debut <= maintenantParis();
+const ligneDatee = (a) => ligne({ activite: a }, estPermanent(a) ? a.tags[0] ?? "Lieu" : enCoursSansHoraire(a) ? `jusqu’au ${dateCourte(a.fin)}` : dateCourte(prochaine(a)));
+const prochaine = (a) => a.seances.find((s) => s[1] >= maintenantParis())?.[0] ?? a.debut ?? "9999"; // lieux permanents en dernier
+const enCoursSansHoraire = (a) => !estPermanent(a) && !a.seances.length && a.debut <= maintenantParis();
 
 // L'adresse (#fiche/… ou #lieu/…) décide de ce qui est ouvert : le bouton retour du téléphone marche donc.
 function suivreAdresse() {
@@ -223,6 +239,8 @@ function rafraichir() {
   distances = resultat.distances;
   parLieu = grouper(resultat.gardees.filter((a) => a.lat !== null), cleLieu);
   groupes = classer(resultat.gardees, maintenant);
+  const proximite = (e) => distances.get(e.activite.id)?.km ?? 0;
+  groupes.permanents.sort((a, b) => proximite(a) - proximite(b) || a.activite.titre.localeCompare(b.activite.titre, "fr"));
   const n = resultat.gardees.length;
   const phrases = [`${n.toLocaleString("fr-FR")} activité${n > 1 ? "s" : ""}`];
   if (resultat.insituables) phrases.push(`${resultat.insituables} sans adresse exploitable, visibles dans « Toute la région »`);
@@ -305,10 +323,10 @@ async function demarrer() {
   region = donnees.region;
   const maintenant = maintenantParis();
   sources = donnees.sources;
-  activites = donnees.activites.filter((a) => a.fin >= maintenant);
+  activites = donnees.activites.filter((a) => !estTerminee(a, maintenant));
   parId = new Map(activites.map((a) => [a.id, a]));
   for (const a of Object.values(favoris)) {
-    if (a.fin >= maintenant && !parId.has(a.id)) parId.set(a.id, { ...a, retiree: true });
+    if (!estTerminee(a, maintenant) && !parId.has(a.id)) parId.set(a.id, { ...a, retiree: true });
   }
   rafraichir();
   $("ouvrir-secteur").disabled = false;

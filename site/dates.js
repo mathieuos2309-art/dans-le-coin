@@ -23,14 +23,22 @@ export function seanceDuJour(activite, jour, maintenant) {
   return activite.seances.find((s) => s[1] >= maintenant && seanceCeJour(s, jour));
 }
 
-// Range les activités : 7 prochains jours, périodes en cours sans horaires, puis plus tard.
+export const estPermanent = (activite) => activite.fin === null;
+export const estTerminee = (activite, maintenant) => !estPermanent(activite) && activite.fin < maintenant;
+
+// Range les activités : 7 prochains jours, périodes en cours sans horaires, plus tard, et lieux permanents.
 export function classer(activites, maintenant) {
   const aujourdhui = maintenant.slice(0, 10);
   const jours = Array.from({ length: 7 }, (_, i) => ({ jour: plusJours(aujourdhui, i), entrees: [] }));
   const enCours = [];
   const plusTard = [];
+  const permanents = [];
   for (const activite of activites) {
-    if (activite.fin < maintenant) continue;
+    if (estPermanent(activite)) {
+      permanents.push({ activite });
+      continue;
+    }
+    if (estTerminee(activite, maintenant)) continue;
     let place = false;
     for (const { jour, entrees } of jours) {
       const seance = seanceDuJour(activite, jour, maintenant);
@@ -53,5 +61,5 @@ export function classer(activites, maintenant) {
   for (const j of jours) j.entrees.sort((a, b) => heure(a).localeCompare(heure(b)));
   enCours.sort((a, b) => a.activite.fin.localeCompare(b.activite.fin));
   plusTard.sort((a, b) => a.debut.localeCompare(b.debut));
-  return { jours, enCours, plusTard };
+  return { jours, enCours, plusTard, permanents };
 }
