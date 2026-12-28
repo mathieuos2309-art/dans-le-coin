@@ -1,4 +1,5 @@
 {
   "nom": "Île-de-France",
+  "code_insee": "11",
   "limites": { "sud": 48.1, "nord": 49.25, "ouest": 1.44, "est": 3.57 }
 }

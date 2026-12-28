@@ -1,4 +1,5 @@
 """Source « Que faire à Paris » (Ville de Paris, licence ODbL), sans clé."""
+import re
 from datetime import datetime, timedelta
 
 from commun import dans_region, lien, lire_json, texte
@@ -78,7 +79,7 @@ def convertir(brut, limites):
         "description": texte(brut.get("lead_text")),
         "lieu": texte(brut.get("address_name")),
         "adresse": texte(brut.get("address_street")),
-        "cp": texte(brut.get("address_zipcode")),
+        "cp": cp if re.fullmatch(r"\d{5}", cp := (brut.get("address_zipcode") or "").strip()) else None,
         "ville": _ville(brut),
         "lat": lat,
         "lon": lon,

@@ -18,7 +18,7 @@ Puis ouvrir http://localhost:8000
 ## Tester
 
     python -m unittest discover tests
-    node --test tests/dates.test.mjs
+    node --test tests/*.test.mjs
 
 ## Mettre en ligne
 
@@ -29,6 +29,7 @@ Dans le dépôt GitHub : Settings, Pages, Source : « GitHub Actions ». Puis Ac
 | Source | Licence |
 |---|---|
 | Que faire à Paris (Ville de Paris) | ODbL |
+| Communes et codes postaux (geo.api.gouv.fr) | Licence Ouverte 2.0 |
 | Fond de carte OpenStreetMap | ODbL, © les contributeurs d'OpenStreetMap |
 
 Le fichier de données publié est sous licence ODbL. Leaflet et la police Overpass ont leur licence dans `site/vendor/`.

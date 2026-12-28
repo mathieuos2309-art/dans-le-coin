@@ -46,6 +46,10 @@ class Conversion(unittest.TestCase):
     def test_information_vide_reste_absente(self):
         self.assertIsNone(activite(price_detail='<p class="text"></p>')["prix_detail"])
 
+    def test_code_postal_fantaisiste_ecarte(self):
+        self.assertIsNone(activite(address_zipcode="à venir")["cp"])
+        self.assertEqual(activite()["cp"], "75006")
+
     def test_texte_et_liens(self):
         self.assertEqual(texte("<p>L&rsquo;été</p><p>à Paris</p>"), "L’été\nà Paris")
         self.assertIsNone(lien("javascript:alert(1)"))

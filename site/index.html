@@ -6,30 +6,55 @@
   <title>Dans le coin</title>
   <meta name="description" content="Trouver des activités à faire près de chez soi en Île-de-France.">
   <meta name="theme-color" content="#ffffff">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="icones/192.png">
+  <link rel="apple-touch-icon" href="icones/192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <h1>Dans le coin</h1>
+    <button type="button" id="ouvrir-secteur" aria-haspopup="dialog" disabled>Toute la région</button>
     <p id="etat" role="status">Chargement des activités…</p>
   </header>
   <main>
     <div id="liste"></div>
+    <div id="favoris" hidden></div>
     <section id="vue-carte" aria-label="Carte des activités" hidden>
       <div id="carte"></div>
       <p class="legende"><span class="point jour"></span> Aujourd’hui <span class="point"></span> Plus tard ou horaires à vérifier</p>
     </section>
   </main>
-  <footer id="sources"></footer>
+  <footer id="pied">
+    <section id="installer">
+      <h2>Installer sur le téléphone</h2>
+      <button type="button" id="bouton-installer" class="action" hidden>Installer l’application</button>
+      <p id="aide-installer">Sur iPhone : dans Safari, touchez Partager, puis « Sur l’écran d’accueil ».<br>Sur Android : dans Chrome, ouvrez le menu ⋮, puis « Ajouter à l’écran d’accueil ».</p>
+    </section>
+    <section id="sources"></section>
+  </footer>
   <nav aria-label="Affichage">
     <button type="button" id="voir-liste" aria-pressed="true">Liste</button>
     <button type="button" id="voir-carte" aria-pressed="false">Carte</button>
+    <button type="button" id="voir-favoris" aria-pressed="false">Favoris</button>
   </nav>
   <dialog id="fiche" aria-labelledby="fiche-titre">
-    <button type="button" id="fermer" aria-label="Fermer">✕</button>
+    <button type="button" class="fermer" aria-label="Fermer">✕</button>
     <div id="fiche-contenu"></div>
+  </dialog>
+  <dialog id="secteur" aria-labelledby="secteur-titre">
+    <button type="button" class="fermer" aria-label="Fermer">✕</button>
+    <h2 id="secteur-titre">Où chercher ?</h2>
+    <button type="button" id="ma-position" class="action">Autour de ma position</button>
+    <label for="commune">Ville ou code postal</label>
+    <input id="commune" type="search" autocomplete="off" placeholder="Vincennes, 75011…">
+    <ul id="communes"></ul>
+    <p id="secteur-message" role="status"></p>
+    <label for="rayon">Rayon</label>
+    <select id="rayon"><option value="1">1 km</option><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="20">20 km</option><option value="50">50 km</option></select>
+    <button type="button" id="toute-region">Toute la région</button>
+    <p class="source">Votre choix est enregistré sur cet appareil seulement. La carte demande à OpenStreetMap les images de la zone affichée.</p>
   </dialog>
   <noscript>Cette application a besoin de JavaScript pour afficher les activités.</noscript>
   <script src="vendor/leaflet.js"></script>

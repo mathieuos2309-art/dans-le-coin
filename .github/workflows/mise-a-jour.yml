@@ -27,7 +27,11 @@ jobs:
         with:
           python-version: "3.13"
       - name: Tests
-        run: python -m unittest discover tests && node --test tests/dates.test.mjs
+        run: |
+          python -m unittest discover tests
+          node --test tests/*.test.mjs
+          node --input-type=module --check < site/app.js
+          node --check site/sw.js
       - id: pages
         uses: actions/configure-pages@v6
       - name: Import des activités

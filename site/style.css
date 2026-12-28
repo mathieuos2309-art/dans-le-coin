@@ -7,7 +7,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--fond); color: var(--email-nuit); font: 1rem/1.45 Overpass, sans-serif; padding-bottom: var(--barre); }
-header, main > #liste, footer { max-width: 44rem; margin: 0 auto; padding: 0 1rem; }
+header, main > #liste, main > #favoris, footer { max-width: 44rem; margin: 0 auto; padding: 0 1rem; }
 header { padding-top: 1.25rem; padding-bottom: 1rem; }
 h1 { margin: 0; font-size: 2rem; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
 header p { margin: .25rem 0 0; color: var(--ardoise); }
@@ -42,7 +42,8 @@ nav button:focus-visible { outline-offset: -4px; }
 
 .sur-carte { height: 100dvh; display: flex; flex-direction: column; }
 .sur-carte header { width: 100%; padding-block: .75rem; }
-.sur-carte h1 { font-size: 1.4rem; }
+.sur-carte h1 { display: none; }
+.sur-carte #ouvrir-secteur { margin-top: 0; }
 .sur-carte main { flex: 1; min-height: 0; }
 #vue-carte { height: 100%; display: flex; flex-direction: column; }
 #carte { flex: 1; background: #e8edf5; font-family: inherit; }
@@ -53,13 +54,23 @@ nav button:focus-visible { outline-offset: -4px; }
 dialog { width: 100%; max-width: 44rem; max-height: 88dvh; margin: auto auto 0; padding: 1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); border: 0; border-top: 6px solid var(--email); color: inherit; overflow-wrap: anywhere; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(18 48 110 / .55); }
 dialog h2 { margin: 0 3rem .75rem 0; font-size: 1.5rem; line-height: 1.2; font-weight: 800; }
-#fermer { position: sticky; top: 0; float: right; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: #e8edf5; color: inherit; font-size: 1.1rem; cursor: pointer; }
+.fermer { position: sticky; top: 0; float: right; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: #e8edf5; color: inherit; font-size: 1.1rem; cursor: pointer; }
 .description { white-space: pre-line; }
 dl > div { display: grid; grid-template-columns: 5.25rem 1fr; gap: .75rem; padding: .7rem 0; border-top: 1px solid var(--filet); }
 dt { font-weight: 700; }
 dd { margin: 0; white-space: pre-line; }
 dd.inconnu { color: var(--ardoise); }
 .action { display: block; padding: .9rem; background: var(--email); color: #fff; text-align: center; font-weight: 700; text-decoration: none; border-radius: 3px; }
+#ouvrir-secteur, #toute-region, #favori, #communes button { font: 700 1rem Overpass, sans-serif; color: var(--email); background: #fff; border: 2px solid var(--email); border-radius: 3px; min-height: 2.75rem; padding: .5rem .9rem; cursor: pointer; text-align: left; }
+#ouvrir-secteur { width: 100%; margin-top: .75rem; }
+#ouvrir-secteur::after { content: "Changer"; float: right; font-weight: 400; text-decoration: underline; }
+#favori { margin-bottom: 1rem; }
+#favoris h2 { margin: 0; font-size: 1.4rem; }
+label { display: block; margin: 1.25rem 0 .35rem; font-weight: 700; }
+input, select { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: 1rem Overpass, sans-serif; color: inherit; background: #fff; border: 2px solid var(--ardoise); border-radius: 3px; }
+#communes button { width: 100%; border-width: 0 0 1px; border-color: var(--filet); border-radius: 0; }
+#toute-region { margin-top: 1.25rem; }
+button.action { width: 100%; border: 0; font: 700 1rem Overpass, sans-serif; cursor: pointer; }
 .source, footer { color: var(--ardoise); font-size: .95rem; }
 footer { padding-top: 1rem; padding-bottom: 2rem; }
 footer h2 { font-size: 1.05rem; color: var(--email-nuit); margin: 0 0 .25rem; }
