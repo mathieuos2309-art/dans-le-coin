@@ -11,13 +11,15 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import datatourisme
+import niche
+import openstreetmap
 import que_faire_a_paris
 from commun import cle, lire_json
 from doublons import rapprocher
 
 RACINE = Path(__file__).resolve().parent.parent
 REGION = "ile-de-france"
-SOURCES = [que_faire_a_paris, datatourisme]  # par priorité : en cas de doublon, la première est gardée
+SOURCES = [niche, que_faire_a_paris, datatourisme, openstreetmap]  # par priorité : en cas de doublon, la première est gardée
 JOURS_DETAILLES = 60  # séances publiées au-delà : seulement la prochaine, pour alléger le fichier
 
 
@@ -45,11 +47,17 @@ def sans_doublons(activites):
     return list(uniques.values())
 
 
+# Champs absents du fichier publié quand ils sont vides, pour l'alléger. Même liste dans site/app.js.
+VIDES = {**dict.fromkeys(("description", "lieu", "adresse", "cp", "ville", "lat", "lon", "debut", "fin", "horaires",
+                          "prix", "prix_detail", "public", "lien", "lien_source")), "seances": [], "tags": []}
+
+
 def charger_publie(url):
     if not url:
         return {"sources": [], "activites": []}
     try:
-        return lire_json(url)
+        publie = lire_json(url)
+        return {**publie, "activites": [{**VIDES, **a} for a in publie["activites"]]}
     except (OSError, ValueError) as erreur:
         print(f"::warning::Version en ligne illisible : {erreur}")
         return {"sources": [], "activites": []}
@@ -61,7 +69,7 @@ def importer(source, region, maintenant, url_publiee=None):
     try:
         brutes = source.telecharger(region)
         activites = [a for b in brutes if (a := source.convertir(b, region["limites"]))]
-        if not activites:
+        if not activites and not getattr(source, "PEUT_ETRE_VIDE", False):
             raise ValueError("aucune activité reçue")
         print(f"{identifiant} : {len(brutes)} fiches reçues, {len(activites)} retenues")
         return {**source.INFOS, "maj": maintenant}, activites
@@ -92,7 +100,7 @@ def main():
           f"et {sum(a['lat'] is None for a in finales)} sans position fiable")
     sortie = RACINE / "site" / "donnees" / f"{REGION}.json"
     sortie.parent.mkdir(exist_ok=True)
-    contenu = {"region": region, "maj": maintenant, "sources": sources, "activites": finales}
+    contenu = {"region": region, "maj": maintenant, "sources": sources, "activites": [{k: v for k, v in a.items() if v not in (None, [], "")} for a in finales]}
     sortie.write_text(json.dumps(contenu, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 

@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - run: pip install osmium==4.4.0 # lecture du fichier OpenStreetMap
       - name: Tests
         run: |
           python -m unittest discover tests

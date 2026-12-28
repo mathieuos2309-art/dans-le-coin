@@ -1,6 +1,8 @@
 {
   "nom": "Île-de-France",
   "code_insee": "11",
+  "osm": "ile_de_france",
+  "niche": "ile-de-france-niche.csv",
   "datatourisme": "b31a1eca-f2ff-495a-9b67-7c0bc281ea57",
   "limites": { "sud": 48.1, "nord": 49.25, "ouest": 1.44, "est": 3.57 }
 }

@@ -25,6 +25,10 @@ function grouper(liste, cle) {
   return groupes;
 }
 
+// Champs que le fichier de données omet quand ils sont vides. Même liste dans donnees/importer.py.
+const VIDES = { description: null, lieu: null, adresse: null, cp: null, ville: null, lat: null, lon: null, debut: null, fin: null, horaires: null,
+  prix: null, prix_detail: null, public: null, lien: null, lien_source: null, seances: [], tags: [], maj: "" };
+
 let activites = [];
 let communes = [];
 let region;
@@ -37,6 +41,8 @@ let parLieu = new Map();
 let groupes;
 let carte;
 let points;
+let permanents;
+let lieuxPermanents = [];
 
 const lieu = (a) => [a.lieu, a.ville].filter(Boolean).join(", ") || `Lieu ${INCONNU}`;
 const prix = (a) => (a.prix ? majuscule(a.prix) : `Prix ${INCONNU}`);
@@ -112,25 +118,47 @@ function creerCarte() {
     attribution: '© les contributeurs d’<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(carte);
   points = L.layerGroup().addTo(carte);
+  permanents = L.layerGroup().addTo(carte);
+  carte.on("moveend", dessinerPermanents);
   dessinerPoints();
+}
+
+const ouvrirLieu = (cle, liste) => () => { location.hash = liste.length === 1 ? `fiche/${liste[0].id}` : `lieu/${cle}`; };
+
+// Des milliers de lieux : seulement la zone visible, et un seul par case de 22 pixels. Zoomer révèle les autres.
+function dessinerPermanents() {
+  permanents.clearLayers();
+  const visible = carte.getBounds().pad(0.1);
+  const cases = new Set();
+  for (const { cle, liste } of lieuxPermanents) {
+    const { lat, lon } = liste[0];
+    if (!visible.contains([lat, lon])) continue;
+    const { x, y } = carte.project([lat, lon]);
+    const place = `${Math.floor(x / 22)},${Math.floor(y / 22)}`;
+    if (cases.has(place)) continue;
+    cases.add(place);
+    L.circleMarker([lat, lon], { radius: 6, weight: 1.5, fillOpacity: 0.9, color: "#ffffff", fillColor: "#1f7a55" })
+      .on("click", ouvrirLieu(cle, liste)).addTo(permanents).bringToBack();
+  }
 }
 
 function dessinerPoints() {
   const aujourdhui = new Set(groupes.jours[0].entrees.map((e) => e.activite.id));
   points.clearLayers();
+  const marques = [...parLieu].map(([cle, liste]) => ({ cle, liste, rang: liste.some((a) => aujourdhui.has(a.id)) ? 2 : liste.every(estPermanent) ? 0 : 1 }));
+  lieuxPermanents = marques.filter((m) => !m.rang);
   if (secteur) {
     const centre = L.latLng(secteur.lat, secteur.lon);
     L.circle(centre, { radius: secteur.rayon * 1000, color: "#1f7a55", weight: 3, fill: false, interactive: false }).addTo(points);
     carte.fitBounds(centre.toBounds(secteur.rayon * 2000));
   } else carte.setView([48.8566, 2.3522], 12);
-  const marques = [...parLieu].map(([cle, liste]) => ({ cle, liste, rang: liste.some((a) => aujourdhui.has(a.id)) ? 2 : liste.every(estPermanent) ? 0 : 1 }));
-  marques.sort((a, b) => a.rang - b.rang); // aujourd'hui par-dessus
-  for (const { cle, liste, rang } of marques) {
+  for (const { cle, liste, rang } of marques.filter((m) => m.rang).sort((a, b) => a.rang - b.rang)) { // aujourd'hui par-dessus
     L.circleMarker(cle.split(",").map(Number), {
-      radius: rang ? Math.min(7 + Math.sqrt(liste.length), 15) : 6, weight: rang ? 2 : 1.5, fillOpacity: 0.9,
-      color: rang === 2 ? "#12306e" : "#ffffff", fillColor: ["#1f7a55", "#1b4aa0", "#ffc933"][rang],
-    }).on("click", () => { location.hash = liste.length === 1 ? `fiche/${liste[0].id}` : `lieu/${cle}`; }).addTo(points);
+      radius: Math.min(7 + Math.sqrt(liste.length), 15), weight: 2, fillOpacity: 0.9,
+      color: rang === 2 ? "#12306e" : "#ffffff", fillColor: rang === 2 ? "#ffc933" : "#1b4aa0",
+    }).on("click", ouvrirLieu(cle, liste)).addTo(points);
   }
+  dessinerPermanents();
 }
 
 function montrer(vue) {
@@ -143,6 +171,13 @@ function montrer(vue) {
   $("favoris").hidden = vue !== "favoris";
   if (vue === "favoris") afficherFavoris();
   if (surCarte && !carte) creerCarte();
+}
+
+function voirSurCarte(a) {
+  $("fiche").close();
+  montrer("carte");
+  carte.setView([a.lat, a.lon], 17, { animate: false });
+  L.popup().setLatLng([a.lat, a.lon]).setContent(`<strong>${h(a.titre)}</strong>`).openOn(carte);
 }
 
 function afficherFavoris() {
@@ -186,14 +221,15 @@ function contenuFiche(a) {
   const autres = (a.aussi ?? []).map((id) => sources.find((s) => s.id === id)).filter(Boolean);
   const dates = estPermanent(a) ? "Lieu permanent" : a.debut.slice(0, 10) === a.fin.slice(0, 10) ? `Le ${dateAnnee(a.debut)}` : `Du ${dateAnnee(a.debut)} au ${dateAnnee(a.fin)}`;
   const adresse = [a.lieu, a.adresse, [a.cp, a.ville].filter(Boolean).join(" ")].filter(Boolean).map(h).join("<br>");
-  const officiel = a.lien ?? a.lien_source;
+  const officiel = a.lien ?? (a.source === "paris" ? a.lien_source : null); // paris.fr est officiel, une fiche OpenStreetMap non
   return `<h2 id="fiche-titre">${h(a.titre)}</h2>
     <p class="description">${a.description ? h(a.description) : `Description ${INCONNU}e`}</p>
     ${a.retiree ? "<p><strong>La source ne publie plus cette activité : elle est peut-être annulée.</strong></p>" : ""}
     <button type="button" id="favori">${libelleFavori(a)}</button>
+    ${a.lat === null ? "" : '<button type="button" id="situer">Voir sur la carte</button>'}
     <dl>
       ${champ("Dates", h(dates))}
-      ${champ("Horaires", horaires(a, maintenantParis()))}
+      ${champ("Horaires", [horaires(a, maintenantParis()), a.horaires && h(a.horaires)].filter(Boolean).join(""))}
       ${champ("Prix", a.prix && [h(majuscule(a.prix)), a.prix_detail ? h(a.prix_detail) : a.prix === "gratuit" ? "" : `Tarif ${INCONNU}`].filter(Boolean).join("<br>"))}
       ${champ("Adresse", adresse && adresse + (a.lat === null ? "<br><em>Position imprécise : absente de la carte.</em>" : ""))}
       ${champ("Public", a.public && h(a.public))}
@@ -222,6 +258,7 @@ function suivreAdresse() {
   if (!activite && !liste) return $("fiche").close();
   $("fiche-contenu").innerHTML = activite ? contenuFiche(activite) : contenuLieu(liste);
   if (activite) $("favori").onclick = (e) => basculerFavori(activite, e.target);
+  if (activite && $("situer")) $("situer").onclick = () => voirSurCarte(activite);
   if (!$("fiche").open) $("fiche").showModal();
   $("fiche").scrollTop = 0;
 }
@@ -232,6 +269,8 @@ function afficherSources() {
     <p>Les données ont été triées et nettoyées. <a href="donnees/${REGION}.json">Télécharger les données</a> (licence ODbL). Communes : ${lienExterne("https://geo.api.gouv.fr", "geo.api.gouv.fr")}, Licence Ouverte 2.0.</p>`;
 }
 
+const alphabet = new Intl.Collator("fr");
+
 // Applique le secteur choisi à la liste et à la carte.
 function rafraichir() {
   const maintenant = maintenantParis();
@@ -240,7 +279,7 @@ function rafraichir() {
   parLieu = grouper(resultat.gardees.filter((a) => a.lat !== null), cleLieu);
   groupes = classer(resultat.gardees, maintenant);
   const proximite = (e) => distances.get(e.activite.id)?.km ?? 0;
-  groupes.permanents.sort((a, b) => proximite(a) - proximite(b) || a.activite.titre.localeCompare(b.activite.titre, "fr"));
+  groupes.permanents.sort((a, b) => proximite(a) - proximite(b) || alphabet.compare(a.activite.titre, b.activite.titre));
   const n = resultat.gardees.length;
   const phrases = [`${n.toLocaleString("fr-FR")} activité${n > 1 ? "s" : ""}`];
   if (resultat.insituables) phrases.push(`${resultat.insituables} sans adresse exploitable, visibles dans « Toute la région »`);
@@ -323,7 +362,7 @@ async function demarrer() {
   region = donnees.region;
   const maintenant = maintenantParis();
   sources = donnees.sources;
-  activites = donnees.activites.filter((a) => !estTerminee(a, maintenant));
+  activites = donnees.activites.map((a) => ({ ...VIDES, ...a })).filter((a) => !estTerminee(a, maintenant));
   parId = new Map(activites.map((a) => [a.id, a]));
   for (const a of Object.values(favoris)) {
     if (!estTerminee(a, maintenant) && !parId.has(a.id)) parId.set(a.id, { ...a, retiree: true });

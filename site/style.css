@@ -63,7 +63,7 @@ dt { font-weight: 700; }
 dd { margin: 0; white-space: pre-line; }
 dd.inconnu { color: var(--ardoise); }
 .action { display: block; padding: .9rem; background: var(--email); color: #fff; text-align: center; font-weight: 700; text-decoration: none; border-radius: 3px; }
-#ouvrir-secteur, #toute-region, #favori, #communes button, .suite { font: 700 1rem Overpass, sans-serif; color: var(--email); background: #fff; border: 2px solid var(--email); border-radius: 3px; min-height: 2.75rem; padding: .5rem .9rem; cursor: pointer; text-align: left; }
+#ouvrir-secteur, #toute-region, #favori, #situer, #communes button, .suite { font: 700 1rem Overpass, sans-serif; color: var(--email); background: #fff; border: 2px solid var(--email); border-radius: 3px; min-height: 2.75rem; padding: .5rem .9rem; cursor: pointer; text-align: left; }
 #ouvrir-secteur { width: 100%; margin-top: .75rem; }
 #ouvrir-secteur::after { content: "Changer"; float: right; font-weight: 400; text-decoration: underline; }
 #favori { margin-bottom: 1rem; }

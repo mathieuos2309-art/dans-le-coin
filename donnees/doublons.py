@@ -50,11 +50,10 @@ def meme_evenement(a, b):
 
 def fusionner(garde, autre):
     """Complète la fiche gardée avec ce que l'autre sait en plus, et cite les deux sources."""
-    fiche = {k: autre.get(k) if v is None else v for k, v in garde.items()
-             if k not in ("lat", "lon", "debut", "fin", "seances")}
+    fiche = {**autre, **{k: v for k, v in garde.items() if v is not None}}
     position = garde if garde["lat"] is not None else autre
     fiche |= {"lat": position["lat"], "lon": position["lon"], "tags": garde["tags"] or autre["tags"]}
-    fiche |= {k: garde[k] for k in ("debut", "fin", "seances")}
+    fiche |= {k: garde[k] for k in ("debut", "fin", "seances", "lien_source")}
     if autre["source"] != garde["source"]:
         fiche["aussi"] = sorted({*garde.get("aussi", []), autre["source"]})
     return fiche

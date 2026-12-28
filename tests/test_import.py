@@ -6,6 +6,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "donnees"))
 import datatourisme as dt
 import importer
+import niche
+import openstreetmap as osm
 import que_faire_a_paris as paris
 from commun import lien, texte
 from doublons import rapprocher
@@ -147,6 +149,76 @@ class EntreSources(unittest.TestCase):
         self.assertEqual(len(rapprocher([eglise, lieu(Nom_du_POI="Eglise Saint-Martin", Latitude="48.40")])), 2)
         tombes = [lieu(Nom_du_POI=f"Tombe de {n} au cimetière Nord") for n in ("Pierre Grach", "René Duval")]
         self.assertEqual(len(rapprocher(tombes)), 2)
+
+
+CARRE = {"nom": "Vincennes", "codesPostaux": ["94300"],
+         "contour": {"type": "Polygon", "coordinates": [[[2.4, 48.8], [2.5, 48.8], [2.5, 48.9], [2.4, 48.9], [2.4, 48.8]]]}}
+
+
+def objets(*etiquettes, lat=48.85, lon=2.45):
+    bruts = [{"id": f"node/{i}", "lat": lat, "lon": lon, "tags": t, "maj": "2026-01-01"} for i, t in enumerate(etiquettes)]
+    return [a for o in osm.preparer(bruts, osm.Communes([CARRE])) if (a := osm.convertir(o, LIMITES))]
+
+
+class OpenStreetMap(unittest.TestCase):
+    def test_horaires_traduits(self):
+        self.assertEqual(osm.horaires("Mo-Fr 09:00-18:30; Sa,Su 10:00-26:00; PH off"),
+                         "lun. à ven. 9 h à 18 h 30\nsam., dim. 10 h à 2 h\njours fériés fermé")
+        self.assertEqual(osm.horaires("24/7"), "Tous les jours, 24 h/24")
+        for incompris in (None, "", "sur rendez-vous", 'Mo "voir site"', "week 1-10 Mo 09:00-10:00"):
+            self.assertIsNone(osm.horaires(incompris), incompris)
+
+    def test_conversion(self):
+        [a] = objets({"tourism": "museum", "name": "Musée A", "fee": "no", "opening_hours": "Sa 10:00-12:00"})
+        self.assertEqual((a["ville"], a["cp"], a["prix"], a["horaires"], a["tags"], a["fin"]),
+                         ("Vincennes", "94300", "gratuit", "sam. 10 h à 12 h", ["Musée"], None))
+
+    def test_tri(self):
+        self.assertEqual([a["titre"] for a in objets({"amenity": "public_bookcase"})], ["Boîte à livres"])
+        for ecarte in ({"tourism": "museum"}, {"leisure": "park", "name": "Parc", "access": "private"},
+                       {"tourism": "attraction", "name": "Lion", "attraction": "animal"},
+                       {"amenity": "community_centre", "name": "Salle des fêtes"}, {"amenity": "bench", "name": "Banc"}):
+            self.assertEqual(objets(ecarte), [], ecarte)
+        self.assertEqual(objets({"tourism": "museum", "name": "Hors région"}, lat=47.0), [])
+
+    def test_attraction_dans_un_parc_de_loisirs(self):
+        titres = [a["titre"] for a in objets({"tourism": "theme_park", "name": "Le parc"}, {"tourism": "attraction", "name": "Conques"})]
+        self.assertEqual(titres, ["Le parc"])
+
+    def test_horaires_ajoutes_a_la_fiche_datatourisme(self):
+        [o] = objets({"tourism": "museum", "name": "Musée Zadkine", "opening_hours": "Sa 10:00-12:00"})
+        [a] = rapprocher([lieu(), {**o, "lat": 48.8432, "lon": 2.3339}])
+        self.assertEqual((a["source"], a["horaires"], a["aussi"], a["lien_source"]), ("datatourisme", "sam. 10 h à 12 h", ["osm"], None))
+
+
+class Niche(unittest.TestCase):
+    ligne = {"numero": 2, "titre": "Atelier vélo", "lien": "https://exemple.fr", "ville": "Vincennes", "latitude": "48,8472", "longitude": "2,4393"}
+
+    def test_ligne_minimale(self):
+        a = niche.convertir(self.ligne, LIMITES)
+        self.assertEqual((a["fin"], a["lat"], a["prix"], a["horaires"]), (None, 48.8472, None, None))
+
+    def test_dates_et_prix(self):
+        a = niche.convertir({**self.ligne, "debut": "31/01/2027", "prix": "5 €"}, LIMITES)
+        self.assertEqual((a["seances"], a["prix"], a["prix_detail"]), ([["2027-01-31T00:00", "2027-01-31T23:59"]], "payant", "5 €"))
+        self.assertEqual(niche.convertir({**self.ligne, "prix": "Gratuit"}, LIMITES)["prix"], "gratuit")
+
+    def test_lignes_fautives_ignorees(self):
+        for faute in ({"titre": ""}, {"lien": "exemple.fr"}, {"ville": ""}, {"debut": "bientôt"},
+                      {"debut": "02/02/2027", "fin": "01/02/2027"}, {"latitude": "abc"}, {"latitude": "43.3"}):
+            with mock.patch("builtins.print") as avertir:
+                self.assertIsNone(niche.convertir({**self.ligne, **faute}, LIMITES), faute)
+            self.assertIn("ligne 2", avertir.call_args[0][0])
+
+    def test_fichier_reel_lisible(self):
+        import json
+        region = json.loads((niche.DOSSIER / "ile-de-france.json").read_text(encoding="utf-8"))
+        for ligne in niche.telecharger(region):
+            self.assertNotIn(None, ligne)
+
+    def test_fichier_vide_accepte(self):
+        with mock.patch.object(niche, "telecharger", return_value=[]), mock.patch("builtins.print"):
+            self.assertEqual(importer.importer(niche, REGION, MAINTENANT)[1], [])
 
 
 class Panne(unittest.TestCase):
