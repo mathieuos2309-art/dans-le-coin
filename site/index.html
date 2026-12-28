@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dans le coin</title>
+  <meta name="description" content="Trouver des activités à faire près de chez soi en Île-de-France.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Dans le coin</h1>
+    <p id="etat" role="status">Chargement des activités…</p>
+  </header>
+  <main>
+    <div id="liste"></div>
+    <section id="vue-carte" aria-label="Carte des activités" hidden>
+      <div id="carte"></div>
+      <p class="legende"><span class="point jour"></span> Aujourd’hui <span class="point"></span> Plus tard ou horaires à vérifier</p>
+    </section>
+  </main>
+  <footer id="sources"></footer>
+  <nav aria-label="Affichage">
+    <button type="button" id="voir-liste" aria-pressed="true">Liste</button>
+    <button type="button" id="voir-carte" aria-pressed="false">Carte</button>
+  </nav>
+  <dialog id="fiche" aria-labelledby="fiche-titre">
+    <button type="button" id="fermer" aria-label="Fermer">✕</button>
+    <div id="fiche-contenu"></div>
+  </dialog>
+  <noscript>Cette application a besoin de JavaScript pour afficher les activités.</noscript>
+  <script src="vendor/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

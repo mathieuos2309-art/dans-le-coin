@@ -1,0 +1,3 @@
+site/donnees/
+__pycache__/
+.env
